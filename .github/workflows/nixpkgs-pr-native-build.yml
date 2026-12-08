@@ -1,0 +1,75 @@
+name: nixpkgs PR native build (Theme Forge)
+
+# Proposed for Knowledge-Forge-AI/theme-forge-packages at .github/workflows/nixpkgs-pr-native-build.yml.
+# Builds the Theme Forge packages and their passthru.tests from an exact public
+# nixpkgs commit on native GitHub-hosted Linux runners. Read-only: no secrets,
+# no publication, no repository writes.
+on:
+  workflow_dispatch:
+    inputs:
+      nixpkgs_commit:
+        description: Full 40-character commit SHA in lair001/nixpkgs to build
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: ${{ github.repository == 'Knowledge-Forge-AI/theme-forge-packages' }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: x86_64-linux
+            runner: ubuntu-24.04
+          - system: aarch64-linux
+            runner: ubuntu-24.04-arm
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Validate commit input
+        env:
+          COMMIT: ${{ inputs.nixpkgs_commit }}
+        run: |
+          set -euo pipefail
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "nixpkgs_commit must be a full lowercase SHA" >&2; exit 1; }
+      - name: Checkout exact nixpkgs commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: lair001/nixpkgs
+          ref: ${{ inputs.nixpkgs_commit }}
+          path: nixpkgs
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Install existing pinned Nix installer class
+        uses: DeterminateSystems/nix-installer-action@e50d5f73bfe71c2dd0aa4218de8f4afa59f8f81d # v16
+      - name: Build packages and smoke tests
+        working-directory: nixpkgs
+        env:
+          SYSTEM: ${{ matrix.system }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/evidence"
+          {
+            echo "system=$SYSTEM"
+            echo "uname=$(uname -m)"
+            echo "commit=$(git rev-parse HEAD)"
+            echo "sandbox=$(nix config show sandbox)"
+          } | tee "$RUNNER_TEMP/evidence/context.txt"
+          attrs=()
+          for p in theme-forge-stellar-burst theme-forge-stellar-loom theme-forge-solar-sail; do
+            attrs+=(-A "$p" -A "$p.tests.smoke")
+          done
+          nix-build . --no-out-link --option sandbox true "${attrs[@]}" 2>&1 | tee "$RUNNER_TEMP/evidence/build.log"
+      - name: Retain build log
+        if: always()
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        with:
+          name: nixpkgs-pr-native-build-${{ matrix.system }}
+          path: ${{ runner.temp }}/evidence/
+          if-no-files-found: warn
