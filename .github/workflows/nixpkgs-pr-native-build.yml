@@ -1,7 +1,7 @@
-name: nixpkgs PR native build (Theme Forge)
+name: nixpkgs PR native build (Knowledge Forge)
 
 # Proposed for Knowledge-Forge-AI/theme-forge-packages at .github/workflows/nixpkgs-pr-native-build.yml.
-# Builds the Theme Forge packages and their passthru.tests from an exact public
+# Builds Knowledge Forge packages and their passthru.tests from an exact public
 # nixpkgs commit on native GitHub-hosted Linux runners. Read-only: no secrets,
 # no publication, no repository writes.
 on:
@@ -12,7 +12,7 @@ on:
         required: true
         type: string
       packages:
-        description: Space-separated Theme Forge attribute names to build with their smoke tests
+        description: Space-separated nixpkgs attribute names to build with their smoke tests
         required: false
         type: string
         default: theme-forge-stellar-burst theme-forge-stellar-loom theme-forge-solar-sail
@@ -44,7 +44,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "nixpkgs_commit must be a full lowercase SHA" >&2; exit 1; }
-          allowed=" theme-forge-stellar-burst theme-forge-stellar-loom theme-forge-solar-sail theme-forge-nebular-fusion "
+          allowed=" theme-forge-stellar-burst theme-forge-stellar-loom theme-forge-solar-sail theme-forge-nebular-fusion release-starport-9 "
           read -ra pkgs <<< "$PACKAGES"
           (( ${#pkgs[@]} > 0 )) || { echo "packages must name at least one package" >&2; exit 1; }
           for p in "${pkgs[@]}"; do
