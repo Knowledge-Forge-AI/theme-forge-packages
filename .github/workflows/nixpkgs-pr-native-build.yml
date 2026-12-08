@@ -44,7 +44,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "nixpkgs_commit must be a full lowercase SHA" >&2; exit 1; }
-          allowed=" theme-forge-stellar-burst theme-forge-stellar-loom theme-forge-solar-sail theme-forge-nebular-fusion release-starport-9 "
+          allowed=" theme-forge-stellar-burst theme-forge-stellar-loom theme-forge-solar-sail theme-forge-nebular-fusion release-starport-9 apgr "
           read -ra pkgs <<< "$PACKAGES"
           (( ${#pkgs[@]} > 0 )) || { echo "packages must name at least one package" >&2; exit 1; }
           for p in "${pkgs[@]}"; do
