@@ -11,6 +11,11 @@ on:
         description: Full 40-character commit SHA in lair001/nixpkgs to build
         required: true
         type: string
+      packages:
+        description: Space-separated Theme Forge attribute names to build with their smoke tests
+        required: false
+        type: string
+        default: theme-forge-stellar-burst theme-forge-stellar-loom theme-forge-solar-sail
 
 permissions:
   contents: read
@@ -32,12 +37,19 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: Validate commit input
+      - name: Validate inputs
         env:
           COMMIT: ${{ inputs.nixpkgs_commit }}
+          PACKAGES: ${{ inputs.packages }}
         run: |
           set -euo pipefail
           [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "nixpkgs_commit must be a full lowercase SHA" >&2; exit 1; }
+          allowed=" theme-forge-stellar-burst theme-forge-stellar-loom theme-forge-solar-sail theme-forge-nebular-fusion "
+          read -ra pkgs <<< "$PACKAGES"
+          (( ${#pkgs[@]} > 0 )) || { echo "packages must name at least one package" >&2; exit 1; }
+          for p in "${pkgs[@]}"; do
+            [[ "$allowed" == *" $p "* ]] || { echo "package not allowed: $p" >&2; exit 1; }
+          done
       - name: Checkout exact nixpkgs commit
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -52,6 +64,7 @@ jobs:
         working-directory: nixpkgs
         env:
           SYSTEM: ${{ matrix.system }}
+          PACKAGES: ${{ inputs.packages }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/evidence"
@@ -61,8 +74,9 @@ jobs:
             echo "commit=$(git rev-parse HEAD)"
             echo "sandbox=$(nix config show sandbox)"
           } | tee "$RUNNER_TEMP/evidence/context.txt"
+          read -ra pkgs <<< "$PACKAGES"
           attrs=()
-          for p in theme-forge-stellar-burst theme-forge-stellar-loom theme-forge-solar-sail; do
+          for p in "${pkgs[@]}"; do
             attrs+=(-A "$p" -A "$p.tests.smoke")
           done
           nix-build . --no-out-link --option sandbox true "${attrs[@]}" 2>&1 | tee "$RUNNER_TEMP/evidence/build.log"
